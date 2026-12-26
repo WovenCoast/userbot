@@ -11,14 +11,22 @@ from userbot.plugins.help import add_command_help
 
 
 @UserBot.on_message(filters.command("alive", ".") & filters.me)
-async def alive(bot: UserBot, message: Message):
+async def alive(bot: UserBot, message: Message) -> None:
+    """Show uptime, deployment details and runtime versions."""
     txt = (
         f"**{UserBot.__class__.__name__}** ```RUNNING```\n"
         f"-> Current Uptime: `{str(datetime.now() - START_TIME).split('.')[0]}`\n"
+        f"{bot.deployment.summary() if bot.deployment else 'Deployment loading…'}\n"
         f"-> Python: `{python_version()}`\n"
-        f"-> Pyrogram: `{__version__}`"
+        f"-> Kurigram: `{__version__}`"
     )
     await message.edit(txt)
+
+
+@UserBot.on_message(filters.command(["version", "deployed"], ".") & filters.me)
+async def version(bot: UserBot, message: Message) -> None:
+    """Show the running code and its deployment and restart times."""
+    await message.edit(bot.deployment.report() if bot.deployment else "Deployment loading…")
 
 
 @UserBot.on_message(filters.command("repo", ".") & filters.me)
@@ -45,6 +53,7 @@ async def get_id(bot: UserBot, message: Message):
 
     if message.reply_to_message:
         rep = message.reply_to_message
+        forward_user = getattr(rep.forward_origin, "sender_user", None)
 
         if rep.audio:
             file_id = f"**File ID**: `{rep.audio.file_id}`"
@@ -104,18 +113,18 @@ async def get_id(bot: UserBot, message: Message):
             user_id = rep.from_user.id
 
     if user_id:
-        if rep.forward_from:
+        if forward_user:
             user_detail = (
-                f"**Forwarded User ID**: `{message.reply_to_message.forward_from.id}`\n"
+                f"**Forwarded User ID**: `{forward_user.id}`\n"
             )
         else:
             user_detail = f"**User ID**: `{message.reply_to_message.from_user.id}`\n"
         user_detail += f"**Message ID**: `{message.reply_to_message.id}`"
         await message.edit(user_detail)
     elif file_id:
-        if rep.forward_from:
+        if forward_user:
             user_detail = (
-                f"**Forwarded User ID**: `{message.reply_to_message.forward_from.id}`\n"
+                f"**Forwarded User ID**: `{forward_user.id}`\n"
             )
         else:
             user_detail = f"**User ID**: `{message.reply_to_message.from_user.id}`\n"
@@ -148,7 +157,8 @@ async def restart(bot: UserBot, message: Message):
 add_command_help(
     "start",
     [
-        [".alive", "Check if the bot is alive or not."],
+        [".alive", "Show uptime, commit, deployment time and runtime versions."],
+        [".version `or` .deployed", "Show running revision and deployment time."],
         [".repo", "Display the repo of this userbot."],
         [".creator", "Show the creator of this userbot."],
         [".id", "Send id of what you replied to."],

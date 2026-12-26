@@ -10,9 +10,16 @@ This file contains guidelines for agentic coding agents working on this reposito
 - **Install dependencies:** `pip install -r requirements.txt`
 - **Update pip requirements:** `pip install -U -r requirements.txt`
 
-**Testing:** Run offline dependency compatibility checks with `python -m unittest discover -s tests -v`. Test Telegram features manually by running the bot.
+**Testing:** Always run the test suite inside Docker; the host does not have all required dependencies. With the service running, use `docker compose exec -T userbot python -m unittest discover -s tests -v`. Otherwise, use `docker compose run --rm --no-deps userbot python -m unittest discover -s tests -v`. Test Telegram features manually by running the bot.
 
 **Linting/Formatting:** Use black, autopep8, and isort for formatting. DeepSource is configured to auto-format.
+
+## Commits and Deployment
+
+- Small, low-risk changes may be committed and deployed automatically after the Docker test suite passes. Restart the bot when needed to apply them, and verify that it starts successfully.
+- Larger or higher-risk changes require user review before committing or deploying. Prepare the implementation and Docker test results for review first.
+- Judge scope by behavior and risk, not just line count. Database migrations, broad refactors, dependency upgrades, and changes to authentication or permissions generally need review.
+- Include only task-related files in commits and report the commit and deployment status.
 
 ## Code Style Guidelines
 
@@ -43,7 +50,12 @@ async def now_playing(bot: UserBot, message: Message) -> None:
     ...
 ```
 
-### Pyrogram Plugin Pattern
+### Kurigram Plugin Pattern
+Kurigram provides the `pyrogram` import namespace. Install `kurigram` and
+`TgCrypto-pyrofork`; do not install another Pyrogram fork in the same environment.
+Use `LinkPreviewOptions` and `ReplyParameters` for preview and reply options,
+and compare chat types and member statuses with `pyrogram.enums` values.
+
 All plugins follow this structure:
 ```python
 from pyrogram import filters
@@ -108,7 +120,7 @@ def split_list(input_list, n):
 ### Config Access
 Access config values through the global `config` object in `userbot/__init__.py`:
 ```python
-from userbot import ALLOWED_USERS, MONGO_URL, DB_NAME, SPOTIFY_CLIENT_ID
+from userbot import ALLOWED_USERS, DB_PATH, SPOTIFY_CLIENT_ID
 ```
 
 ### Logging
@@ -125,14 +137,22 @@ LOGS.error("Something went wrong")
 - Combined: `& (filters.me | filters.user(ALLOWED_USERS))`
 
 ### Database
-MongoDB connection via `userbot.database`. Access the database instance:
+SQLite storage via Python's built-in `sqlite3`, defaulting to
+`config/userbot.sqlite3`. Access the shared database instance:
 ```python
 from userbot.database import database
 ```
 
+The adapter preserves the collection operations used by the helpers, including
+equality filters, projections, regex searches, and atomic updates. It implements
+only a subset of the former driver; unsupported operators raise errors.
+See `userbot/database/sqlite.py`. Keep the database file under the Docker config
+volume, and do not commit it. Existing MongoDB JSON exports can be imported with
+`python userbot/database/migrate.py exports`.
+
 ### Notes
-- Python 3.10+ required
-- This is a Telegram userbot based on Pyrogram
+- Python 3.12+ required; CI covers Python 3.12, 3.13, 3.14, and 3.15
+- This is a Telegram userbot based on Kurigram (imported as `pyrogram`)
 - Commands are prefixed with `.` (e.g., `.alive`, `.help`)
 - Each plugin must call `add_command_help()` at the end to register help
 - Avoid committing secrets or `.cache-*` files

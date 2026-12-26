@@ -5,6 +5,10 @@ venv/
 *.session-journal
 __pycache__/
 config/userbot.ini
+*.sqlite3
+*.sqlite3-journal
+*.sqlite3-shm
+*.sqlite3-wal
 config/social_dl_allowlist.json
 config/social_dl_allowlist.json.tmp
 config/social_dl_chats.json
@@ -18,3 +22,5 @@ file_ids.txt
 config.ini
 userbot.ini
 node_modules/
+config/deployment.txt
+config/deployment.tmp
